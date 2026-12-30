@@ -1,0 +1,6 @@
+{
+  "name": "Astra Kala: Wasiat Langit",
+  "description": "Game Action RPG 3D Soulslike bertema mitologi Timur dengan pertarungan tongkat sihir, transformasi wujud, boss battle multi-fase, dan dokumen GDD AAA lengkap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
