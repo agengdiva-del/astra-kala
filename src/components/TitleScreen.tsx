@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BookOpen, Play, Volume2, VolumeX } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
   onStartGame: () => void;
@@ -54,11 +55,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Center-Left Hero Title Lockup over Calm Negative Space */}
       <div className="my-auto max-w-2xl pointer-events-auto">
-        {/* Bespoke Inline SVG Title Lockup & Sacred Cakra Crest */}
-        <div className="mb-5">
+        {/* Bespoke APK Logo Emblem + SVG Title Lockup */}
+        <div className="mb-5 flex items-center gap-4">
+          <img
+            src="/app-logo.png"
+            alt="Logo Astra Kala"
+            referrerPolicy="no-referrer"
+            className="w-20 h-20 md:w-24 md:h-24 rounded-2xl border-2 border-amber-400/60 shadow-2xl shrink-0"
+          />
           <svg
-            viewBox="0 0 460 110"
-            className="w-full max-w-[440px] h-auto overflow-visible"
+            viewBox="0 0 380 100"
+            className="w-full max-w-[360px] h-auto overflow-visible"
             aria-label="Astra Kala: Wasiat Langit"
           >
             <defs>
@@ -68,21 +75,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <stop offset="100%" stopColor="#926323" />
               </linearGradient>
             </defs>
-            {/* Sacred Cakra Emblem */}
-            <g transform="translate(38, 54)">
-              <circle cx="0" cy="0" r="28" fill="none" stroke="url(#goldGrad)" strokeWidth="2" />
-              <circle cx="0" cy="0" r="19" fill="none" stroke="#d4a853" strokeOpacity="0.45" strokeWidth="1" />
-              <path
-                d="M0 -34 L5 -12 L28 -16 L12 0 L28 16 L5 12 L0 34 L-5 12 L-28 16 L-12 0 L-28 -16 L-5 -12 Z"
-                fill="url(#goldGrad)"
-                fillOpacity="0.9"
-              />
-              <circle cx="0" cy="0" r="5" fill="#09090b" stroke="#fde68a" strokeWidth="1.5" />
-            </g>
-            {/* Title Wordmark */}
             <text
-              x="86"
-              y="56"
+              x="0"
+              y="52"
               fill="url(#goldGrad)"
               style={{
                 fontFamily: 'Cinzel, Georgia, serif',
@@ -93,10 +88,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             >
               ASTRA KALA
             </text>
-            <line x1="88" y1="68" x2="430" y2="68" stroke="#d4a853" strokeOpacity="0.4" strokeWidth="1" />
+            <line x1="2" y1="64" x2="345" y2="64" stroke="#d4a853" strokeOpacity="0.45" strokeWidth="1" />
             <text
-              x="88"
-              y="90"
+              x="2"
+              y="88"
               fill="#e7e5e4"
               style={{
                 fontFamily: 'Cinzel, Georgia, serif',
@@ -132,6 +127,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <BookOpen className="w-4 h-4 text-amber-400" />
             <span>Arsip Konsep &amp; GDD Lengkap (9 Bagian)</span>
           </button>
+
+          <PWAInstallButton />
         </div>
       </div>
 

@@ -1,0 +1,22 @@
+{
+  "appId": "com.astrakala.wasiatlangit",
+  "appName": "Astra Kala",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#010a10",
+    "buildOptions": {
+      "releaseType": "APK"
+    }
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#010a10",
+      "showSpinner": false
+    }
+  }
+}

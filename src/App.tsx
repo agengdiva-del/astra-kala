@@ -5,6 +5,7 @@ import { NpcModal } from './components/NpcModal';
 import { PauseEndModal } from './components/PauseEndModal';
 import { ShrineModal } from './components/ShrineModal';
 import { TitleScreen } from './components/TitleScreen';
+import { TouchControls } from './components/TouchControls';
 import { SKILL_NODES } from './data/progressionData';
 import { soundEngine } from './engine/audio';
 import { GameEngine } from './engine/GameEngine';
@@ -343,6 +344,21 @@ export default function App() {
           onThunderDash={() => engineRef.current?.triggerThunderDash()}
           onAegisShield={() => engineRef.current?.triggerAegisShield()}
           onHeal={() => engineRef.current?.triggerHeal()}
+        />
+      )}
+
+      {/* Mobile / Android APK Touch Controls (auto-shown on touch devices) */}
+      {phase === 'playing' && !shrineOpen && !gddOpen && !npcOpen && !collectibleNotice && (
+        <TouchControls
+          onMove={(r, f) => engineRef.current?.setVirtualMove(r, f)}
+          onLightAttack={() => engineRef.current?.triggerLightAttack()}
+          onHeavyAttack={() => engineRef.current?.triggerHeavyAttack()}
+          onDodge={() => engineRef.current?.triggerDodge()}
+          onParry={() => engineRef.current?.triggerParry()}
+          onLockOn={() => engineRef.current?.toggleLockOn()}
+          onInteract={() => engineRef.current?.triggerInteract()}
+          lockOnActive={hud.lockOnActive}
+          hasInteractPrompt={Boolean(hud.interactPrompt)}
         />
       )}
 

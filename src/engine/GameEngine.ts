@@ -125,8 +125,13 @@ export class GameEngine {
   private lastPointerX = 0;
   private lastPointerY = 0;
 
-  // Input State (Continuous vs Edge-Triggered)
+  // Input State (Continuous vs Edge-Triggered + Mobile Virtual Stick)
   private heldKeys = new Set<string>();
+  private virtualMoveForward = 0;
+  private virtualMoveRight = 0;
+  private camTouchId: number | null = null;
+  private lastTouchX = 0;
+  private lastTouchY = 0;
   private queuedLight = false;
   private queuedHeavy = false;
 
@@ -971,9 +976,87 @@ export class GameEngine {
     dom.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mouseup', this.onMouseUp);
+    dom.addEventListener('touchstart', this.onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', this.onTouchMove, { passive: true });
+    dom.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    dom.addEventListener('touchcancel', this.onTouchEnd, { passive: true });
     dom.addEventListener('contextmenu', this.onContextMenu);
     dom.addEventListener('webglcontextlost', this.onContextLost);
   }
+
+  public setVirtualMove(right: number, forward: number) {
+    this.virtualMoveRight = right;
+    this.virtualMoveForward = forward;
+  }
+
+  public triggerLightAttack() {
+    if (this.phase !== 'playing' || this.pausedModalOpen) return;
+    soundEngine.unlock();
+    this.attemptLightAttack();
+  }
+
+  public triggerHeavyAttack() {
+    if (this.phase !== 'playing' || this.pausedModalOpen) return;
+    soundEngine.unlock();
+    this.attemptHeavyAttack();
+  }
+
+  public triggerDodge() {
+    if (this.phase !== 'playing' || this.pausedModalOpen) return;
+    soundEngine.unlock();
+    this.attemptDodge();
+  }
+
+  public triggerParry() {
+    if (this.phase !== 'playing' || this.pausedModalOpen) return;
+    soundEngine.unlock();
+    this.attemptParry();
+  }
+
+  public toggleLockOn() {
+    this.lockOnActive = !this.lockOnActive;
+    this.pushHudSnapshot();
+  }
+
+  public triggerInteract() {
+    if (this.phase !== 'playing' || this.pausedModalOpen) return;
+    this.handleInteract();
+  }
+
+  private onTouchStart = (e: TouchEvent) => {
+    if (this.phase !== 'playing' || this.pausedModalOpen || this.camTouchId !== null) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    this.camTouchId = t.identifier;
+    this.lastTouchX = t.clientX;
+    this.lastTouchY = t.clientY;
+  };
+
+  private onTouchMove = (e: TouchEvent) => {
+    if (this.camTouchId === null || this.lockOnActive || this.phase !== 'playing') return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === this.camTouchId) {
+        const dx = t.clientX - this.lastTouchX;
+        const dy = t.clientY - this.lastTouchY;
+        this.lastTouchX = t.clientX;
+        this.lastTouchY = t.clientY;
+        this.camYaw -= dx * 0.0065;
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0045, 0.14, 1.05);
+        break;
+      }
+    }
+  };
+
+  private onTouchEnd = (e: TouchEvent) => {
+    if (this.camTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === this.camTouchId) {
+        this.camTouchId = null;
+        break;
+      }
+    }
+  };
 
   private onResize = () => {
     if (this.disposed) return;
@@ -1193,8 +1276,8 @@ export class GameEngine {
   }
 
   private getMoveDirection(): THREE.Vector3 {
-    let f = 0;
-    let s = 0;
+    let f = this.virtualMoveForward;
+    let s = this.virtualMoveRight;
     if (this.heldKeys.has('KeyW') || this.heldKeys.has('ArrowUp')) f += 1;
     if (this.heldKeys.has('KeyS') || this.heldKeys.has('ArrowDown')) f -= 1;
     if (this.heldKeys.has('KeyD') || this.heldKeys.has('ArrowRight')) s += 1;
@@ -1203,7 +1286,7 @@ export class GameEngine {
     _forward.set(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
     _right.set(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
     _v1.set(0, 0, 0).addScaledVector(_forward, f).addScaledVector(_right, s);
-    if (_v1.lengthSq() > 0) _v1.normalize();
+    if (_v1.lengthSq() > 1) _v1.normalize();
     return _v1;
   }
 
@@ -2264,6 +2347,10 @@ export class GameEngine {
 
     const dom = this.renderer.domElement;
     dom.removeEventListener('mousedown', this.onMouseDown);
+    dom.removeEventListener('touchstart', this.onTouchStart);
+    dom.removeEventListener('touchmove', this.onTouchMove);
+    dom.removeEventListener('touchend', this.onTouchEnd);
+    dom.removeEventListener('touchcancel', this.onTouchEnd);
     dom.removeEventListener('contextmenu', this.onContextMenu);
     dom.removeEventListener('webglcontextlost', this.onContextLost);
 
