@@ -20,6 +20,11 @@ export interface ProceduralTextureSet {
   waterTowerBump: THREE.CanvasTexture;
   domeAlbedo: THREE.CanvasTexture;
   skyMap: THREE.CanvasTexture;
+  trollSkinAlbedo: THREE.CanvasTexture;
+  trollSkinBump: THREE.CanvasTexture;
+  trollChestAlbedo: THREE.CanvasTexture;
+  trollHammerAlbedo: THREE.CanvasTexture;
+  trollHammerBump: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -634,6 +639,168 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   skyMap.colorSpace = THREE.SRGBColorSpace;
   skyMap.anisotropy = maxAnisotropy;
 
+  // 15. Troll Mottled Olive-Ochre Skin Albedo & Bump (exact palette of images__1__0d1b0073.jfif)
+  const tsCanvas = document.createElement('canvas');
+  tsCanvas.width = 512;
+  tsCanvas.height = 512;
+  const tsCtx = tsCanvas.getContext('2d')!;
+  tsCtx.fillStyle = '#5f5627';
+  tsCtx.fillRect(0, 0, 512, 512);
+
+  const tsBumpCanvas = document.createElement('canvas');
+  tsBumpCanvas.width = 512;
+  tsBumpCanvas.height = 512;
+  const tsbCtx = tsBumpCanvas.getContext('2d')!;
+  tsbCtx.fillStyle = '#707070';
+  tsbCtx.fillRect(0, 0, 512, 512);
+
+  // Broad muscular shading blotches (warm ochre highlights & deep olive-brown creases)
+  for (let i = 0; i < 65; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 24 + Math.random() * 64;
+    const g = tsCtx.createRadialGradient(x, y, 2, x, y, r);
+    if (i % 2 === 0) {
+      g.addColorStop(0, 'rgba(138, 120, 48, 0.34)');
+      g.addColorStop(1, 'rgba(138, 120, 48, 0)');
+    } else {
+      g.addColorStop(0, 'rgba(42, 36, 16, 0.38)');
+      g.addColorStop(1, 'rgba(42, 36, 16, 0)');
+    }
+    tsCtx.fillStyle = g;
+    tsCtx.beginPath();
+    tsCtx.arc(x, y, r, 0, Math.PI * 2);
+    tsCtx.fill();
+  }
+
+  // Signature pebbled reptilian/warty mottled olive-brown spots across shoulders/arms/thighs
+  for (let i = 0; i < 820; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const rx = 2.5 + Math.random() * 6.5;
+    const ry = 2.0 + Math.random() * 4.5;
+    const rot = Math.random() * Math.PI;
+    const dark = Math.random() > 0.36;
+    tsCtx.save();
+    tsCtx.translate(x, y);
+    tsCtx.rotate(rot);
+    tsCtx.fillStyle = dark ? 'rgba(54, 44, 18, 0.48)' : 'rgba(162, 144, 62, 0.32)';
+    tsCtx.beginPath();
+    tsCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    tsCtx.fill();
+    tsCtx.restore();
+
+    tsbCtx.save();
+    tsbCtx.translate(x, y);
+    tsbCtx.rotate(rot);
+    tsbCtx.fillStyle = dark ? 'rgba(205,205,205,0.52)' : 'rgba(165,165,165,0.45)';
+    tsbCtx.beginPath();
+    tsbCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    tsbCtx.fill();
+    tsbCtx.restore();
+  }
+
+  // Fine skin pore grain & wrinkle creases
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const v = 50 + Math.floor(Math.random() * 60);
+    tsCtx.fillStyle = `rgba(${v + 24}, ${v + 18}, ${Math.floor(v * 0.45)}, 0.14)`;
+    tsCtx.fillRect(x, y, 2.2, 2.2);
+    tsbCtx.fillStyle = `rgba(${v + 70},${v + 70},${v + 70},0.22)`;
+    tsbCtx.fillRect(x, y, 2, 2);
+  }
+  const trollSkinAlbedo = new THREE.CanvasTexture(tsCanvas);
+  trollSkinAlbedo.wrapS = THREE.RepeatWrapping;
+  trollSkinAlbedo.wrapT = THREE.RepeatWrapping;
+  trollSkinAlbedo.colorSpace = THREE.SRGBColorSpace;
+  trollSkinAlbedo.anisotropy = maxAnisotropy;
+
+  const trollSkinBump = new THREE.CanvasTexture(tsBumpCanvas);
+  trollSkinBump.wrapS = THREE.RepeatWrapping;
+  trollSkinBump.wrapT = THREE.RepeatWrapping;
+  trollSkinBump.colorSpace = THREE.NoColorSpace;
+  trollSkinBump.anisotropy = maxAnisotropy;
+
+  // 16. Troll Chest Skin Variant (with iconic X-scar across right pectoral & claw marks)
+  const tcCanvas = document.createElement('canvas');
+  tcCanvas.width = 512;
+  tcCanvas.height = 512;
+  const tcCtx = tcCanvas.getContext('2d')!;
+  tcCtx.drawImage(tsCanvas, 0, 0);
+  // Subtle X-shaped battle scar
+  tcCtx.lineCap = 'round';
+  tcCtx.strokeStyle = 'rgba(42, 34, 14, 0.55)';
+  tcCtx.lineWidth = 7;
+  tcCtx.beginPath();
+  tcCtx.moveTo(215, 220);
+  tcCtx.lineTo(295, 310);
+  tcCtx.moveTo(290, 215);
+  tcCtx.lineTo(222, 312);
+  tcCtx.stroke();
+  tcCtx.strokeStyle = 'rgba(182, 162, 92, 0.72)';
+  tcCtx.lineWidth = 3;
+  tcCtx.beginPath();
+  tcCtx.moveTo(215, 220);
+  tcCtx.lineTo(295, 310);
+  tcCtx.moveTo(290, 215);
+  tcCtx.lineTo(222, 312);
+  tcCtx.stroke();
+  const trollChestAlbedo = new THREE.CanvasTexture(tcCanvas);
+  trollChestAlbedo.colorSpace = THREE.SRGBColorSpace;
+  trollChestAlbedo.anisotropy = maxAnisotropy;
+
+  // 17. Rough-Hewn Dark Stone/Iron War Hammer Texture
+  const thCanvas = document.createElement('canvas');
+  thCanvas.width = 512;
+  thCanvas.height = 512;
+  const thCtx = thCanvas.getContext('2d')!;
+  thCtx.fillStyle = '#47433e';
+  thCtx.fillRect(0, 0, 512, 512);
+
+  const thBumpCanvas = document.createElement('canvas');
+  thBumpCanvas.width = 512;
+  thBumpCanvas.height = 512;
+  const thbCtx = thBumpCanvas.getContext('2d')!;
+  thbCtx.fillStyle = '#808080';
+  thbCtx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 4200; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const w = 2 + Math.random() * 6;
+    const v = 36 + Math.floor(Math.random() * 68);
+    thCtx.fillStyle = `rgb(${v + 4}, ${v + 1}, ${v - 2})`;
+    thCtx.fillRect(x, y, w, w * 0.7);
+    const bv = 55 + Math.floor(Math.random() * 145);
+    thbCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    thbCtx.fillRect(x, y, w, w * 0.7);
+  }
+  // Battle nicks, chipped cracks & rusted grime
+  for (let i = 0; i < 28; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    thCtx.strokeStyle = i % 3 === 0 ? 'rgba(130, 128, 122, 0.45)' : 'rgba(22, 18, 15, 0.65)';
+    thCtx.lineWidth = 1.5 + Math.random() * 2.5;
+    thCtx.beginPath();
+    thCtx.moveTo(x, y);
+    thCtx.lineTo(x + (Math.random() - 0.5) * 65, y + (Math.random() - 0.5) * 65);
+    thCtx.stroke();
+    thbCtx.strokeStyle = '#1a1a1a';
+    thbCtx.lineWidth = 2.5;
+    thbCtx.beginPath();
+    thbCtx.moveTo(x, y);
+    thbCtx.lineTo(x + (Math.random() - 0.5) * 65, y + (Math.random() - 0.5) * 65);
+    thbCtx.stroke();
+  }
+  const trollHammerAlbedo = new THREE.CanvasTexture(thCanvas);
+  trollHammerAlbedo.colorSpace = THREE.SRGBColorSpace;
+  trollHammerAlbedo.anisotropy = maxAnisotropy;
+
+  const trollHammerBump = new THREE.CanvasTexture(thBumpCanvas);
+  trollHammerBump.colorSpace = THREE.NoColorSpace;
+  trollHammerBump.anisotropy = maxAnisotropy;
+
   return {
     stoneAlbedo,
     stoneBump,
@@ -654,6 +821,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     waterTowerBump,
     domeAlbedo,
     skyMap,
+    trollSkinAlbedo,
+    trollSkinBump,
+    trollChestAlbedo,
+    trollHammerAlbedo,
+    trollHammerBump,
     dispose: () => {
       stoneAlbedo.dispose();
       stoneBump.dispose();
@@ -674,6 +846,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       waterTowerBump.dispose();
       domeAlbedo.dispose();
       skyMap.dispose();
+      trollSkinAlbedo.dispose();
+      trollSkinBump.dispose();
+      trollChestAlbedo.dispose();
+      trollHammerAlbedo.dispose();
+      trollHammerBump.dispose();
     },
   };
 }

@@ -322,17 +322,27 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Top-Center: Slim Boss Bar with Portrait */}
         {hud.boss.active && (
-          <div className="flex-1 max-w-md mx-auto bg-[#0d0d11]/85 border border-cyan-700/70 rounded-lg px-2.5 py-1.5 flex items-center gap-2.5">
+          <div
+            className={`flex-1 max-w-md mx-auto bg-[#0d0d11]/85 rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 border ${
+              hud.boss.level === 2 ? 'border-amber-600/80' : 'border-cyan-700/70'
+            }`}
+          >
             <img
-              src="/assets/aistudio/images_da33725a.jfif"
-              alt="Naga Kirin Kala"
+              src={hud.boss.portrait}
+              alt={hud.boss.name}
               referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded object-cover border border-cyan-500/60 bg-stone-950 shrink-0"
+              className={`w-9 h-9 rounded object-cover object-top bg-stone-950 shrink-0 border ${
+                hud.boss.level === 2 ? 'border-amber-400/70' : 'border-cyan-500/60'
+              }`}
             />
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between mb-1">
-                <span className="font-display text-xs font-bold tracking-wide text-cyan-200 truncate">
-                  {hud.boss.name}
+                <span
+                  className={`font-display text-xs font-bold tracking-wide truncate ${
+                    hud.boss.level === 2 ? 'text-amber-200' : 'text-cyan-200'
+                  }`}
+                >
+                  LV.{hud.boss.level} · {hud.boss.name}
                 </span>
                 <span className="text-[10px] font-mono-num text-stone-300 shrink-0 ml-2">
                   F{hud.boss.phase} · {hud.boss.hp}
@@ -343,7 +353,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className={`h-full transition-[width] duration-150 ${
                     hud.boss.phase === 2
                       ? 'bg-gradient-to-r from-red-900 via-red-600 to-orange-500'
-                      : 'bg-gradient-to-r from-teal-900 via-cyan-500 to-teal-300'
+                      : hud.boss.level === 2
+                        ? 'bg-gradient-to-r from-lime-950 via-amber-600 to-yellow-400'
+                        : 'bg-gradient-to-r from-teal-900 via-cyan-500 to-teal-300'
                   }`}
                   style={{ width: `${bossHpPct}%` }}
                 />

@@ -30,6 +30,7 @@ const INITIAL_PROGRESSION: PlayerProgression = {
   relicShards: 0,
   ngPlusLevel: 0,
   highScore: 0,
+  level2Unlocked: false,
 };
 
 function loadProgression(): PlayerProgression {
@@ -72,8 +73,10 @@ const DEFAULT_HUD: HudSnapshot = {
   comboStep: 0,
   boss: {
     active: false,
+    level: 1,
     name: 'NAGA KIRIN KALA',
     title: 'Dewa Waktu yang Terbuang',
+    portrait: '/assets/aistudio/images_da33725a.jfif',
     hp: 950,
     maxHp: 950,
     posture: 0,
@@ -166,6 +169,11 @@ export default function App() {
       onGameEnd: (result) => {
         setPhase(result);
       },
+      onLevel2Unlocked: () => {
+        setProgression((prev) =>
+          prev.level2Unlocked ? prev : { ...prev, level2Unlocked: true },
+        );
+      },
     });
 
     engine.syncProgression(progression);
@@ -215,8 +223,17 @@ export default function App() {
     setShrineOpen(false);
     setNpcOpen(false);
     setPhase('playing');
-    engineRef.current?.startNewGame(false);
+    engineRef.current?.startNewGame(false, 1);
   }, []);
+
+  const handleStartLevel2 = useCallback(() => {
+    if (!progression.level2Unlocked) return;
+    setGddOpen(false);
+    setShrineOpen(false);
+    setNpcOpen(false);
+    setPhase('playing');
+    engineRef.current?.startNewGame(false, 2);
+  }, [progression.level2Unlocked]);
 
   const handleStartNgPlus = useCallback(() => {
     setProgression((prev) => ({
@@ -318,6 +335,8 @@ export default function App() {
       {phase === 'title' && (
         <TitleScreen
           onStartGame={handleStartGame}
+          onStartLevel2={handleStartLevel2}
+          level2Unlocked={Boolean(progression.level2Unlocked)}
           onOpenGdd={() => setGddOpen(true)}
           muted={muted}
           onToggleMute={handleToggleMute}

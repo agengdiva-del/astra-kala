@@ -101,7 +101,7 @@ export const PauseEndModal: React.FC<PauseEndModalProps> = ({
           <>
             <div className="inline-flex items-center gap-1.5 text-amber-300 text-xs font-medium mb-2">
               <Sparkles className="w-4 h-4" />
-              <span>NAGA KIRIN KALA TELAH DITAKLUKKAN</span>
+              <span>SEMUA BOSS (LV.1 &amp; LV.2) DITAKLUKKAN</span>
             </div>
             <h2 className="font-display text-2xl font-bold text-amber-100 mb-2">
               {endingUnlocked || 'Takdir Selesai'}
@@ -112,7 +112,7 @@ export const PauseEndModal: React.FC<PauseEndModalProps> = ({
               <span>Rekor: <strong className="text-cyan-300">{highScore.toLocaleString('id-ID')}</strong></span>
             </div>
             <p className="text-xs text-stone-300 leading-relaxed mb-6">
-              Anda telah menaklukkan Naga Kirin Kala dan menuliskan babak baru semesta. Lanjutkan ke{' '}
+              Anda telah menaklukkan Naga Kirin Kala dan Raksasa Troll Kala serta menuliskan babak baru semesta. Lanjutkan ke{' '}
               <span className="text-amber-300 font-semibold">New Game Plus (Siklus {ngPlusLevel + 1})</span>{' '}
               dengan musuh lebih kuat serta seluruh Skill &amp; Senjata tetap terbawa!
             </p>

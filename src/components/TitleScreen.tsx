@@ -1,9 +1,11 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Play, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Lock, Play, Volume2, VolumeX } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
   onStartGame: () => void;
+  onStartLevel2: () => void;
+  level2Unlocked: boolean;
   onOpenGdd: () => void;
   muted: boolean;
   onToggleMute: () => void;
@@ -12,6 +14,8 @@ interface TitleScreenProps {
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartGame,
+  onStartLevel2,
+  level2Unlocked,
   onOpenGdd,
   muted,
   onToggleMute,
@@ -111,7 +115,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           mitologi purba.
         </p>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={onStartGame}
             className="flex items-center gap-2.5 px-7 py-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold text-sm tracking-wide transition-colors shadow-lg cursor-pointer whitespace-nowrap"
@@ -121,11 +125,37 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </button>
 
           <button
+            onClick={onStartLevel2}
+            disabled={!level2Unlocked}
+            title={
+              level2Unlocked
+                ? 'Langsung tantang Raksasa Troll Kala (Boss Level 2)'
+                : 'Terkunci · Kalahkan Naga Kirin Kala (Level 1) terlebih dahulu'
+            }
+            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg border font-semibold text-sm transition-colors shadow-lg whitespace-nowrap ${
+              level2Unlocked
+                ? 'bg-[#1d1912]/95 border-amber-500/60 hover:border-amber-300 text-amber-100 cursor-pointer'
+                : 'bg-[#141418]/80 border-stone-700/70 text-stone-400 cursor-not-allowed'
+            }`}
+          >
+            <img
+              src="/assets/aistudio/images__1__0d1b0073.jfif"
+              alt="Boss Level 2"
+              referrerPolicy="no-referrer"
+              className={`w-7 h-7 rounded object-cover object-top border bg-white ${
+                level2Unlocked ? 'border-amber-400/70' : 'border-stone-600 grayscale opacity-55'
+              }`}
+            />
+            {!level2Unlocked && <Lock className="w-3.5 h-3.5 text-stone-400" />}
+            <span>Boss Lv.2</span>
+          </button>
+
+          <button
             onClick={onOpenGdd}
-            className="flex items-center gap-2.5 px-6 py-3.5 rounded-lg bg-[#141419]/95 border border-amber-500/40 hover:border-amber-400 text-amber-100 font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-2.5 px-5 py-3.5 rounded-lg bg-[#141419]/95 border border-amber-500/40 hover:border-amber-400 text-amber-100 font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen className="w-4 h-4 text-amber-400" />
-            <span>Arsip Konsep &amp; GDD Lengkap (9 Bagian)</span>
+            <span>Arsip GDD</span>
           </button>
 
           <PWAInstallButton />

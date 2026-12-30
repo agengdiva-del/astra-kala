@@ -14,6 +14,7 @@ import { soundEngine } from './audio';
 import {
   BossRig,
   buildBossBataraKala,
+  buildBossTrollKala,
   buildProtagonist,
   buildSacredWorld,
   buildSpiritEnemy,
@@ -68,6 +69,7 @@ export interface EngineCallbacks {
   onOpenNpcDialogue: () => void;
   onCollectiblePicked: (title: string, lore: string) => void;
   onGameEnd: (result: 'victory' | 'gameover', endingName?: string) => void;
+  onLevel2Unlocked?: () => void;
 }
 
 export class GameEngine {
@@ -84,6 +86,8 @@ export class GameEngine {
   private rimLight!: THREE.DirectionalLight;
   private world!: WorldRefs;
   private playerRig!: ProtagonistRig;
+  private kirinBossRig!: BossRig;
+  private trollBossRig!: BossRig;
   private bossRig!: BossRig;
   private enemies: EnemyEntity[] = [];
   private projectiles: BossProjectile[] = [];
@@ -146,6 +150,7 @@ export class GameEngine {
     relicShards: 0,
     ngPlusLevel: 0,
     highScore: 0,
+    level2Unlocked: false,
   };
 
   // Player Combat State
@@ -191,6 +196,7 @@ export class GameEngine {
   private playerHitFlash = 0;
 
   // Boss Combat State
+  private bossLevel: 1 | 2 = 1;
   private bossActive = false;
   private bossPos = new THREE.Vector3(0, 0, -5);
   private bossYaw = 0;
@@ -299,9 +305,16 @@ export class GameEngine {
     this.shieldMesh.visible = false;
     this.playerRig.root.add(this.shieldMesh);
 
-    this.bossRig = buildBossBataraKala(this.textures);
-    this.bossRig.root.position.copy(this.bossPos);
-    this.scene.add(this.bossRig.root);
+    this.kirinBossRig = buildBossBataraKala(this.textures);
+    this.kirinBossRig.root.position.copy(this.bossPos);
+    this.scene.add(this.kirinBossRig.root);
+
+    this.trollBossRig = buildBossTrollKala(this.textures);
+    this.trollBossRig.root.position.set(0, 0, -5);
+    this.trollBossRig.root.visible = false;
+    this.scene.add(this.trollBossRig.root);
+
+    this.bossRig = this.kirinBossRig;
 
     this.spawnCourtyardEnemies();
     this.setupParticles();
@@ -603,16 +616,67 @@ export class GameEngine {
     return mult;
   }
 
-  public startNewGame(ngPlus = false) {
+  private configureBossRig(level: 1 | 2, ngScale: number, activateImmediately: boolean) {
+    this.bossLevel = level;
+    this.kirinBossRig.root.visible = level === 1;
+    this.trollBossRig.root.visible = level === 2;
+    this.bossRig = level === 1 ? this.kirinBossRig : this.trollBossRig;
+
+    this.bossMaxHp = Math.round((level === 1 ? 950 : 1350) * ngScale);
+    this.bossHp = this.bossMaxHp;
+    this.bossMaxPosture = level === 1 ? 120 : 150;
+    this.bossPosture = 0;
+    this.bossPhase = 1;
+    this.bossParriedCount = 0;
+    this.bossActive = activateImmediately;
+    this.bossState = activateImmediately ? 'idle' : 'dormant';
+    this.bossTimer = activateImmediately ? 0.65 : 0;
+    this.bossPos.set(0, 0, -5);
+    this.bossYaw = 0;
+    this.bossRig.root.position.copy(this.bossPos);
+    this.bossRig.root.rotation.y = 0;
+    this.bossRig.root.scale.setScalar(1);
+    this.bossRig.bodyPivot.position.y = 0;
+    this.bossRig.bodyPivot.rotation.set(0, 0, 0);
+    this.bossRig.armR.rotation.set(0, 0, 0);
+    this.bossRig.armL.rotation.set(0, 0, 0);
+    this.bossRig.root.visible = true;
+
+    if (level === 1) {
+      this.bossRig.scaleMat.color.setHex(0x26929c);
+      this.bossRig.eyeMat.color.setHex(0xffd166);
+      this.bossRig.eyeMat.emissive.setHex(0xff8c1a);
+      this.bossRig.coreMat.color.setHex(0x38bdf8);
+      this.bossRig.coreMat.emissive.setHex(0x06b6d4);
+      this.bossRig.bladeMat.emissive.setHex(0xd97706);
+    } else {
+      this.bossRig.scaleMat.color.setHex(0xffffff);
+      this.bossRig.eyeMat.color.setHex(0xfde047);
+      this.bossRig.eyeMat.emissive.setHex(0xd97706);
+      this.bossRig.coreMat.color.setHex(0xd97706);
+      this.bossRig.coreMat.emissive.setHex(0xb45309);
+      this.bossRig.bladeMat.emissive.setHex(0x000000);
+    }
+  }
+
+  public startNewGame(ngPlus = false, startLevel: 1 | 2 = 1) {
     soundEngine.unlock();
-    soundEngine.playGong(0.45);
+    const lockedAttempt = startLevel === 2 && !this.progression.level2Unlocked;
+    const effectiveLevel: 1 | 2 = lockedAttempt ? 1 : startLevel;
+
+    soundEngine.playGong(effectiveLevel === 2 ? 0.65 : 0.45);
     this.phase = 'playing';
     this.pausedModalOpen = false;
 
-    this.playerPos.set(0, 0, 32);
-    this.playerYaw = Math.PI;
+    if (effectiveLevel === 2) {
+      this.playerPos.set(0, 0, 10.5);
+      this.playerYaw = Math.PI;
+    } else {
+      this.playerPos.set(0, 0, 32);
+      this.playerYaw = Math.PI;
+    }
     this.camYaw = 0;
-    this.camPitch = 0.38;
+    this.camPitch = effectiveLevel === 2 ? 0.28 : 0.38;
     this.actionState = 'idle';
     this.activeForm = 'human';
     this.formTimer = 0;
@@ -629,24 +693,7 @@ export class GameEngine {
 
     // Reset Boss scaled with NG+
     const ngScale = 1 + (ngPlus ? this.progression.ngPlusLevel + 1 : this.progression.ngPlusLevel) * 0.45;
-    this.bossMaxHp = Math.round(950 * ngScale);
-    this.bossHp = this.bossMaxHp;
-    this.bossPosture = 0;
-    this.bossPhase = 1;
-    this.bossActive = false;
-    this.bossState = 'dormant';
-    this.bossPos.set(0, 0, -5);
-    this.bossYaw = 0;
-    this.bossRig.root.position.copy(this.bossPos);
-    this.bossRig.root.scale.setScalar(1);
-    this.bossRig.bodyPivot.position.y = 0;
-    this.bossRig.root.visible = true;
-    this.bossRig.scaleMat.color.setHex(0x26929c);
-    this.bossRig.eyeMat.color.setHex(0xffd166);
-    this.bossRig.eyeMat.emissive.setHex(0xff8c1a);
-    this.bossRig.coreMat.color.setHex(0x38bdf8);
-    this.bossRig.coreMat.emissive.setHex(0x06b6d4);
-    this.bossRig.bladeMat.emissive.setHex(0xd97706);
+    this.configureBossRig(effectiveLevel, ngScale, effectiveLevel === 2);
 
     // Clear projectiles
     this.projectiles.forEach((p) => this.scene.remove(p.mesh));
@@ -663,7 +710,14 @@ export class GameEngine {
     });
 
     this.applyAtmosphere();
-    this.showBanner('Jelajahi Lapangan atau masuki lingkaran tengah untuk menantang Naga Kirin Kala');
+    if (effectiveLevel === 2) {
+      this.showBanner('BOSS LEVEL 2: RAKSASA TROLL KALA — Penjaga Palu Batu!');
+      this.spawnShockwave(this.bossPos, 0xf97316, 12, 0.65);
+    } else if (lockedAttempt) {
+      this.showBanner('Kalahkan Naga Kirin Kala (Level 1) terlebih dahulu untuk membuka Level 2!');
+    } else {
+      this.showBanner('Jelajahi Lapangan atau masuki lingkaran tengah untuk menantang Naga Kirin Kala');
+    }
     this.pushHudSnapshot();
   }
 
@@ -671,8 +725,8 @@ export class GameEngine {
     soundEngine.playPentatonicChime(2);
     this.phase = 'playing';
     this.pausedModalOpen = false;
-    this.playerPos.set(-15, 0, 26);
-    this.playerYaw = Math.PI * 0.8;
+    this.playerPos.set(this.bossLevel === 2 ? 0 : -15, 0, this.bossLevel === 2 ? 12 : 26);
+    this.playerYaw = Math.PI * (this.bossLevel === 2 ? 1 : 0.8);
     this.actionState = 'idle';
     this.activeForm = 'human';
     this.skillCooldowns = { spin: 0, dash: 0, shield: 0 };
@@ -681,23 +735,20 @@ export class GameEngine {
     this.updateFormVisuals();
     this.recomputeStats(true);
 
-    // Reset boss fight cleanly
-    this.bossActive = false;
-    this.bossState = 'dormant';
-    this.bossHp = this.bossMaxHp;
-    this.bossPosture = 0;
-    this.bossPhase = 1;
-    this.bossPos.set(0, 0, -5);
-    this.bossRig.root.position.copy(this.bossPos);
-    this.bossRig.scaleMat.color.setHex(0x26929c);
-    this.bossRig.coreMat.color.setHex(0x38bdf8);
-    this.bossRig.coreMat.emissive.setHex(0x06b6d4);
+    // Reset current boss level cleanly so player keeps Level 2 progress
+    const ngScale = 1 + this.progression.ngPlusLevel * 0.45;
+    this.configureBossRig(this.bossLevel, ngScale, this.bossLevel === 2);
+
     this.projectiles.forEach((p) => this.scene.remove(p.mesh));
     this.projectiles = [];
     this.playerProjectiles.forEach((p) => this.scene.remove(p.mesh));
     this.playerProjectiles = [];
     this.applyAtmosphere();
-    this.showBanner('Bangkit di Kuil Cakra — HP, Energi & Air Suci Tirta terisi penuh');
+    this.showBanner(
+      this.bossLevel === 2
+        ? 'Bangkit kembali menghadapi Raksasa Troll Kala (Level 2)!'
+        : 'Bangkit di Kuil Cakra — HP, Energi & Air Suci Tirta terisi penuh',
+    );
     this.pushHudSnapshot();
   }
 
@@ -1664,17 +1715,26 @@ export class GameEngine {
       this.bossState = 'phase_transition';
       this.bossTimer = 0;
       this.bossPosture = 0;
-      this.bossRig.scaleMat.color.setHex(0x521d2d);
-      this.bossRig.eyeMat.color.setHex(0xef4444);
-      this.bossRig.eyeMat.emissive.setHex(0xdc2626);
-      this.bossRig.coreMat.color.setHex(0xef4444);
-      this.bossRig.coreMat.emissive.setHex(0xdc2626);
-      this.bossRig.bladeMat.emissive.setHex(0xef4444);
+      if (this.bossLevel === 1) {
+        this.bossRig.scaleMat.color.setHex(0x521d2d);
+        this.bossRig.eyeMat.color.setHex(0xef4444);
+        this.bossRig.eyeMat.emissive.setHex(0xdc2626);
+        this.bossRig.coreMat.color.setHex(0xef4444);
+        this.bossRig.coreMat.emissive.setHex(0xdc2626);
+        this.bossRig.bladeMat.emissive.setHex(0xef4444);
+        this.showBanner('FASE 2: NAGA KIRIN KALA MEMBANGKITKAN BADAI WAKTU!');
+      } else {
+        this.bossRig.scaleMat.color.setHex(0xe8c7b0);
+        this.bossRig.eyeMat.color.setHex(0xef4444);
+        this.bossRig.eyeMat.emissive.setHex(0xdc2626);
+        this.bossRig.coreMat.color.setHex(0xf97316);
+        this.bossRig.coreMat.emissive.setHex(0xea580c);
+        this.showBanner('FASE 2: RAKSASA TROLL KALA MENGAMUK!');
+      }
       this.applyAtmosphere();
       soundEngine.playGong(0.75);
       this.spawnShockwave(this.bossPos, 0xef4444, 14, 0.7);
       this.shakeIntensity = 0.55;
-      this.showBanner('FASE 2: NAGA KIRIN KALA MEMBANGKITKAN BADAI WAKTU!');
     } else if (this.bossPosture >= this.bossMaxPosture && this.bossState !== 'staggered' && this.bossHp > 0) {
       this.bossState = 'staggered';
       this.bossTimer = 0;
@@ -1685,15 +1745,44 @@ export class GameEngine {
     }
 
     if (this.bossHp <= 0 && this.bossState !== 'dead') {
-      this.handleBossVictory();
+      if (this.bossLevel === 1) {
+        this.advanceToLevel2Boss();
+      } else {
+        this.handleBossVictory();
+      }
     }
+  }
+
+  private advanceToLevel2Boss() {
+    this.progression.level2Unlocked = true;
+    this.callbacks.onLevel2Unlocked?.();
+    this.awardScore(2500, false);
+    this.progression.essence += 220;
+    this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.55));
+    this.energy = Math.min(this.maxEnergy, this.energy + Math.round(this.maxEnergy * 0.45));
+    this.healsLeft = Math.min(this.maxHeals, this.healsLeft + 1);
+
+    // Clear old Level 1 boss projectiles
+    this.projectiles.forEach((p) => this.scene.remove(p.mesh));
+    this.projectiles = [];
+
+    this.emitParticles(this.bossPos, 60, 0xffd166, 10);
+    this.spawnShockwave(this.bossPos, 0xf97316, 16, 0.85);
+    soundEngine.playGong(0.9);
+    this.shakeIntensity = 0.65;
+
+    const ngScale = 1 + this.progression.ngPlusLevel * 0.45;
+    this.configureBossRig(2, ngScale, true);
+    this.applyAtmosphere();
+    this.showBanner('NAGA KIRIN TUMBANG! BOSS LEVEL 2: RAKSASA TROLL KALA BANGKIT!');
+    this.pushHudSnapshot();
   }
 
   private handleBossVictory() {
     this.bossState = 'dead';
     this.bossActive = false;
     this.quest.bossDefeated = true;
-    this.awardScore(2500, false);
+    this.awardScore(3500, false);
     this.emitParticles(this.bossPos, 70, 0xffd166, 11);
     this.spawnShockwave(this.bossPos, 0xffd166, 15, 0.8);
     soundEngine.playGong(0.8);
@@ -1738,10 +1827,19 @@ export class GameEngine {
       rig.armorMat.emissive.setHex(this.bossHitFlash > 0 ? 0xfbbf24 : 0x000000);
     }
 
-    rig.haloGroup.rotation.z += dt * (this.bossPhase === 2 ? 2.2 : 0.65);
     const beastT = performance.now() * 0.004;
-    rig.tailGroup.rotation.y = Math.sin(beastT * 0.9) * 0.28;
-    rig.jawGroup.rotation.x = this.bossState === 'windup' ? 0.72 : 0.42 + Math.sin(beastT * 0.7) * 0.1;
+    const isTroll = rig.kind === 'troll';
+    if (!isTroll) {
+      rig.haloGroup.rotation.z += dt * (this.bossPhase === 2 ? 2.2 : 0.65);
+      rig.tailGroup.rotation.y = Math.sin(beastT * 0.9) * 0.28;
+      rig.jawGroup.rotation.x = this.bossState === 'windup' ? 0.72 : 0.42 + Math.sin(beastT * 0.7) * 0.1;
+    } else {
+      rig.jawGroup.rotation.x =
+        this.bossState === 'windup' || this.bossState === 'phase_transition'
+          ? 0.78
+          : 0.52 + Math.sin(beastT * 0.9) * 0.12;
+      rig.headGroup.rotation.y = Math.sin(beastT * 0.45) * 0.08;
+    }
 
     if (this.bossState === 'dead') {
       rig.bodyPivot.position.y = THREE.MathUtils.damp(rig.bodyPivot.position.y, -2.5, 3, dt);
@@ -1755,7 +1853,11 @@ export class GameEngine {
         this.bossState = 'idle';
         this.bossTimer = 0.6;
         soundEngine.playGong(0.6);
-        this.showBanner('NAGA KIRIN KALA — Dewa Buas Penjaga Waktu');
+        this.showBanner(
+          isTroll
+            ? 'RAKSASA TROLL KALA — Penjaga Palu Batu'
+            : 'NAGA KIRIN KALA — Dewa Buas Penjaga Waktu',
+        );
       }
       return;
     }
@@ -1765,8 +1867,16 @@ export class GameEngine {
 
     if (this.bossState === 'phase_transition') {
       rig.bodyPivot.position.y = Math.sin(this.bossTimer * 6) * 0.4;
+      if (isTroll) {
+        rig.armR.rotation.x = -1.2;
+        rig.armL.rotation.x = -1.6;
+      }
       if (this.bossTimer >= 1.2) {
         rig.bodyPivot.position.y = 0;
+        if (isTroll) {
+          rig.armR.rotation.x = 0;
+          rig.armL.rotation.x = 0;
+        }
         this.bossState = 'idle';
         this.bossTimer = 0;
       }
@@ -1790,18 +1900,33 @@ export class GameEngine {
 
     if (this.bossState === 'idle') {
       this.bossYaw = this.dampAngle(this.bossYaw, targetYaw, 5, dt);
-      rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, -0.3, 6, dt);
+      rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, isTroll ? -0.15 : -0.3, 6, dt);
+      if (isTroll) {
+        rig.armL.rotation.x = THREE.MathUtils.damp(rig.armL.rotation.x, -0.1, 6, dt);
+      }
       rig.bodyPivot.rotation.set(0, 0, 0);
 
       if (dist > 5.2) {
-        const moveSpd = this.bossPhase === 2 ? 5.2 : 3.9;
+        const moveSpd = isTroll
+          ? this.bossPhase === 2 ? 4.9 : 3.6
+          : this.bossPhase === 2 ? 5.2 : 3.9;
         this.bossPos.x += Math.sin(this.bossYaw) * moveSpd * dt;
         this.bossPos.z += Math.cos(this.bossYaw) * moveSpd * dt;
         const gait = performance.now() * (this.bossPhase === 2 ? 0.011 : 0.008);
-        rig.legFL.rotation.x = Math.sin(gait) * 0.48;
-        rig.legBR.rotation.x = Math.sin(gait) * 0.48;
-        rig.legFR.rotation.x = -Math.sin(gait) * 0.48;
-        rig.legBL.rotation.x = -Math.sin(gait) * 0.48;
+        if (isTroll) {
+          rig.legFL.rotation.x = Math.sin(gait) * 0.42;
+          rig.legFR.rotation.x = -Math.sin(gait) * 0.42;
+          rig.armR.rotation.x = -Math.sin(gait) * 0.28 - 0.12;
+          rig.armL.rotation.x = Math.sin(gait) * 0.24 - 0.1;
+          rig.bodyPivot.position.y = Math.abs(Math.sin(gait)) * 0.14;
+        } else {
+          rig.legFL.rotation.x = Math.sin(gait) * 0.48;
+          rig.legBR.rotation.x = Math.sin(gait) * 0.48;
+          rig.legFR.rotation.x = -Math.sin(gait) * 0.48;
+          rig.legBL.rotation.x = -Math.sin(gait) * 0.48;
+        }
+      } else {
+        rig.bodyPivot.position.y = THREE.MathUtils.damp(rig.bodyPivot.position.y, 0, 8, dt);
       }
 
       const decideTime = this.bossPhase === 2 ? 0.85 : 1.25;
@@ -1813,7 +1938,23 @@ export class GameEngine {
       const windupDur =
         this.bossAttackKind === 'meteor' ? 0.95 : this.bossAttackKind === 'slam' ? 0.82 : 0.58;
       const p = Math.min(1, this.bossTimer / windupDur);
-      rig.armR.rotation.x = -0.3 - p * 1.9;
+      if (isTroll) {
+        if (this.bossAttackKind === 'slam') {
+          rig.armL.rotation.x = -0.1 - p * 2.5;
+          rig.armR.rotation.x = 0.25;
+        } else if (this.bossAttackKind === 'flurry') {
+          const swingLeft = this.bossFlurryCount % 2 === 1;
+          rig.armR.rotation.x = swingLeft ? 0.1 : -0.1 - p * 2.1;
+          rig.armL.rotation.x = swingLeft ? -0.1 - p * 2.2 : 0.1;
+        } else if (this.bossAttackKind === 'meteor') {
+          rig.armL.rotation.x = -0.2 - p * 2.5;
+          rig.armR.rotation.x = -0.2 - p * 2.1;
+        } else {
+          rig.armR.rotation.x = -0.15 - p * 2.0;
+        }
+      } else {
+        rig.armR.rotation.x = -0.3 - p * 1.9;
+      }
       if (this.bossAttackKind === 'slam' || this.bossAttackKind === 'meteor') {
         teleMat.opacity = 0.55;
         rig.telegraphRing.scale.setScalar(0.5 + p * 0.7);
@@ -1841,7 +1982,22 @@ export class GameEngine {
         this.bossPos.x += Math.sin(this.bossYaw) * 6.0 * dt;
         this.bossPos.z += Math.cos(this.bossYaw) * 6.0 * dt;
       }
-      rig.armR.rotation.x = -2.2 + p * 3.0;
+      if (isTroll) {
+        if (this.bossAttackKind === 'slam') {
+          rig.armL.rotation.x = -2.6 + p * 3.3;
+        } else if (this.bossAttackKind === 'flurry') {
+          const swingLeft = this.bossFlurryCount % 2 === 1;
+          if (swingLeft) rig.armL.rotation.x = -2.3 + p * 3.1;
+          else rig.armR.rotation.x = -2.2 + p * 3.0;
+        } else if (this.bossAttackKind === 'meteor') {
+          rig.armL.rotation.x = -2.7 + p * 3.4;
+          rig.armR.rotation.x = -2.3 + p * 3.0;
+        } else {
+          rig.armR.rotation.x = -2.2 + p * 3.0;
+        }
+      } else {
+        rig.armR.rotation.x = -2.2 + p * 3.0;
+      }
 
       if (!this.bossDidHitThisSwing && p >= 0.42) {
         this.bossDidHitThisSwing = true;
@@ -1851,10 +2007,11 @@ export class GameEngine {
           const hitRange =
             this.bossAttackKind === 'meteor' ? 6.4 : this.bossAttackKind === 'spin' ? 5.6 : 4.8;
           const dmg =
-            this.bossAttackKind === 'meteor' ? 38 : this.bossAttackKind === 'slam' ? 32 : 24;
+            (this.bossAttackKind === 'meteor' ? 38 : this.bossAttackKind === 'slam' ? 32 : 24) *
+            (isTroll ? 1.15 : 1.0);
           if (this.bossAttackKind === 'slam' || this.bossAttackKind === 'meteor') {
-            this.spawnShockwave(this.bossPos, 0xef4444, hitRange, 0.45);
-            this.shakeIntensity = Math.max(this.shakeIntensity, 0.28);
+            this.spawnShockwave(this.bossPos, isTroll ? 0xf97316 : 0xef4444, hitRange, 0.45);
+            this.shakeIntensity = Math.max(this.shakeIntensity, isTroll ? 0.34 : 0.28);
             soundEngine.playHit(true, false);
           }
           if (dist <= hitRange) {
@@ -1876,7 +2033,8 @@ export class GameEngine {
         }
       }
     } else if (this.bossState === 'recover') {
-      rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, -0.3, 6, dt);
+      rig.armR.rotation.x = THREE.MathUtils.damp(rig.armR.rotation.x, isTroll ? -0.15 : -0.3, 6, dt);
+      if (isTroll) rig.armL.rotation.x = THREE.MathUtils.damp(rig.armL.rotation.x, -0.1, 6, dt);
       const recDur = this.bossPhase === 2 ? 0.52 : 0.78;
       if (this.bossTimer >= recDur) {
         this.bossState = 'idle';
@@ -1908,14 +2066,19 @@ export class GameEngine {
   }
 
   private fireBossOrbs() {
+    const isTroll = this.bossLevel === 2;
     for (let i = -1; i <= 1; i++) {
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        isTroll
+          ? new THREE.DodecahedronGeometry(0.45, 0)
+          : new THREE.SphereGeometry(0.32, 10, 10),
+        isTroll
+          ? new THREE.MeshStandardMaterial({ color: 0x5c4a38, emissive: 0xc2410c, emissiveIntensity: 0.7, roughness: 0.9 })
+          : new THREE.MeshBasicMaterial({ color: 0xef4444 }),
       );
-      mesh.position.set(this.bossPos.x, 1.5, this.bossPos.z);
+      mesh.position.set(this.bossPos.x, isTroll ? 2.1 : 1.5, this.bossPos.z);
       const angle = this.bossYaw + i * 0.24;
-      const vel = new THREE.Vector3(Math.sin(angle) * 14, 0, Math.cos(angle) * 14);
+      const vel = new THREE.Vector3(Math.sin(angle) * (isTroll ? 15 : 14), 0, Math.cos(angle) * (isTroll ? 15 : 14));
       this.scene.add(mesh);
       this.projectiles.push({ mesh, vel, life: 3.2 });
     }
@@ -2258,6 +2421,22 @@ export class GameEngine {
   private getBossTelegraphText(): string {
     if (this.bossState === 'staggered') return 'POSTUR HANCUR — SERANG BALAS!';
     if (this.bossState !== 'windup') return '';
+    if (this.bossLevel === 2) {
+      switch (this.bossAttackKind) {
+        case 'slam':
+          return 'Hantaman Palu Batu!';
+        case 'meteor':
+          return 'Lompatan Raksasa Troll!';
+        case 'spin':
+          return 'Putaran Pisau & Palu!';
+        case 'flurry':
+          return 'Kombo Belati & Palu!';
+        case 'orbs':
+          return 'Lemparan Batu Bara!';
+        default:
+          return 'Tebasan Belati Bergerigi (Parry F)!';
+      }
+    }
     switch (this.bossAttackKind) {
       case 'slam':
         return 'Hantaman Sabit Langit!';
@@ -2275,6 +2454,7 @@ export class GameEngine {
   }
 
   public pushHudSnapshot() {
+    const isLevel2 = this.bossLevel === 2;
     this.callbacks.onHudUpdate({
       hp: Math.round(this.hp),
       maxHp: this.maxHp,
@@ -2313,8 +2493,12 @@ export class GameEngine {
       comboStep: this.comboStep,
       boss: {
         active: this.bossActive,
-        name: 'NAGA KIRIN KALA',
-        title: 'Dewa Buas Penjaga Waktu',
+        level: this.bossLevel,
+        name: isLevel2 ? 'RAKSASA TROLL KALA' : 'NAGA KIRIN KALA',
+        title: isLevel2 ? 'Penjaga Palu Batu' : 'Dewa Buas Penjaga Waktu',
+        portrait: isLevel2
+          ? '/assets/aistudio/images__1__0d1b0073.jfif'
+          : '/assets/aistudio/images_da33725a.jfif',
         hp: Math.round(this.bossHp),
         maxHp: this.bossMaxHp,
         posture: Math.round(this.bossPosture),

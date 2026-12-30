@@ -21,6 +21,7 @@ export interface ProtagonistRig {
 }
 
 export interface BossRig {
+  kind: 'kirin' | 'troll';
   root: THREE.Group;
   bodyPivot: THREE.Group;
   headGroup: THREE.Group;
@@ -2148,6 +2149,7 @@ export function buildBossBataraKala(textures: ProceduralTextureSet): BossRig {
   beast.root.add(telegraphRing);
 
   return {
+    kind: 'kirin',
     ...beast,
     armR,
     armL,
@@ -2155,6 +2157,632 @@ export function buildBossBataraKala(textures: ProceduralTextureSet): BossRig {
     coreMat,
     bladeMat,
     armorMat,
+    telegraphRing,
+  };
+}
+
+/**
+ * High-Poly 3D Reconstruction of Level 2 Boss: Raksasa Troll Kala
+ * Exact anatomical & weapon match to: /public/assets/aistudio/images__1__0d1b0073.jfif
+ */
+export function buildBossTrollKala(textures: ProceduralTextureSet): BossRig {
+  const scale = 1.62;
+  const root = new THREE.Group();
+  addContactShadow(root, textures.contactShadow, 2.35 * (scale / 1.5), 1.95 * (scale / 1.5));
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.scale.setScalar(scale);
+  root.add(bodyPivot);
+
+  // Calibrated PBR Materials matching reference palette
+  const skinMat = new THREE.MeshPhysicalMaterial({
+    map: textures.trollSkinAlbedo,
+    bumpMap: textures.trollSkinBump,
+    bumpScale: 0.085,
+    color: 0xffffff,
+    roughness: 0.68,
+    metalness: 0.04,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.65,
+  });
+
+  const chestMat = new THREE.MeshPhysicalMaterial({
+    map: textures.trollChestAlbedo,
+    bumpMap: textures.trollSkinBump,
+    bumpScale: 0.08,
+    color: 0xffffff,
+    roughness: 0.66,
+    metalness: 0.04,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.65,
+  });
+
+  const darkSkinMat = new THREE.MeshStandardMaterial({
+    map: textures.trollSkinAlbedo,
+    bumpMap: textures.trollSkinBump,
+    bumpScale: 0.06,
+    color: 0xb8ad74,
+    roughness: 0.78,
+    metalness: 0.02,
+  });
+
+  const bristleMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2c1d,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+
+  const darkBristleMat = new THREE.MeshStandardMaterial({
+    color: 0x241b12,
+    roughness: 0.95,
+    metalness: 0.02,
+  });
+
+  const loinclothMat = new THREE.MeshStandardMaterial({
+    color: 0x4e3522,
+    roughness: 0.92,
+    metalness: 0.03,
+    side: THREE.DoubleSide,
+  });
+
+  const cordMat = new THREE.MeshStandardMaterial({
+    color: 0x1e1812,
+    roughness: 0.9,
+  });
+
+  const mouthInnerMat = new THREE.MeshStandardMaterial({
+    color: 0x5c1114,
+    emissive: 0x240406,
+    emissiveIntensity: 0.45,
+    roughness: 0.35,
+  });
+
+  const tongueMat = new THREE.MeshPhysicalMaterial({
+    color: 0xa6332c,
+    emissive: 0x360808,
+    emissiveIntensity: 0.2,
+    roughness: 0.24,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.2,
+  });
+
+  const tuskMat = new THREE.MeshStandardMaterial({
+    color: 0xe6d4a8,
+    roughness: 0.34,
+    metalness: 0.08,
+  });
+
+  const nailMat = new THREE.MeshStandardMaterial({
+    color: 0x2c2618,
+    roughness: 0.45,
+    metalness: 0.12,
+  });
+
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    emissive: 0xd97706,
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
+  });
+
+  const steelBladeMat = new THREE.MeshStandardMaterial({
+    color: 0x484d54,
+    roughness: 0.34,
+    metalness: 0.86,
+  });
+
+  const ironTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2725,
+    roughness: 0.56,
+    metalness: 0.72,
+  });
+
+  const woodHandleMat = new THREE.MeshStandardMaterial({
+    color: 0x453224,
+    roughness: 0.84,
+    metalness: 0.06,
+  });
+
+  const hammerStoneMat = new THREE.MeshStandardMaterial({
+    map: textures.trollHammerAlbedo,
+    bumpMap: textures.trollHammerBump,
+    bumpScale: 0.11,
+    roughness: 0.84,
+    metalness: 0.22,
+  });
+
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    emissive: 0xb45309,
+    emissiveIntensity: 1.4,
+    roughness: 0.3,
+  });
+
+  // Shared bristle spike geometry
+  const tuftGeo = new THREE.ConeGeometry(0.055, 0.26, 8);
+  tuftGeo.translate(0, 0.11, 0);
+
+  // 1. Thick Powerful Bent-Knee Legs + Shaggy Calf Fur + Wide 4-Toed Barefoot Troll Feet
+  const buildTrollLeg = (side: -1 | 1): THREE.Group => {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.44, 1.08, 0.0);
+
+    // Muscular wide thigh
+    const thigh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 26, 22), skinMat);
+    thigh.scale.set(0.92, 1.28, 1.04);
+    thigh.position.set(side * 0.04, -0.22, 0.08);
+    thigh.rotation.x = -0.32;
+    thigh.rotation.z = side * -0.14;
+    thigh.castShadow = true;
+    thigh.receiveShadow = true;
+    leg.add(thigh);
+
+    // Thick bent knee cap
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), darkSkinMat);
+    knee.position.set(side * 0.06, -0.52, 0.22);
+    knee.castShadow = true;
+    leg.add(knee);
+
+    // Sculpted lower calf angling slightly back to ankle
+    const calfCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.06, -0.48, 0.2),
+      new THREE.Vector3(side * 0.05, -0.74, -0.02),
+      new THREE.Vector3(side * 0.03, -0.96, -0.05),
+    ]);
+    const calf = new THREE.Mesh(new THREE.TubeGeometry(calfCurve, 18, 0.185, 18, false), skinMat);
+    calf.castShadow = true;
+    leg.add(calf);
+
+    // Shaggy dark brown fur tufts around lower calves & backs of legs (signature image detail!)
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const tuft = new THREE.Mesh(tuftGeo, i % 2 === 0 ? bristleMat : darkBristleMat);
+      tuft.position.set(
+        side * 0.05 + Math.cos(a) * 0.16,
+        -0.58 - (i % 3) * 0.12,
+        -0.02 + Math.sin(a) * 0.17,
+      );
+      tuft.rotation.x = Math.PI + (Math.sin(a) * 0.45 - 0.15);
+      tuft.rotation.z = Math.cos(a) * 0.5;
+      tuft.scale.set(0.9, 0.85 + (i % 3) * 0.2, 0.9);
+      leg.add(tuft);
+    }
+
+    // Large Flat Splayed Barefoot Troll Foot flush at y = -1.08 (world y = 0!)
+    const footSole = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 16), darkSkinMat);
+    footSole.scale.set(1.12, 0.42, 1.55);
+    footSole.position.set(side * 0.04, -1.0, 0.14);
+    footSole.castShadow = true;
+    footSole.receiveShadow = true;
+    leg.add(footSole);
+
+    // Four thick splayed troll toes with dark horn toenails
+    [-0.17, -0.06, 0.055, 0.165].forEach((tx, idx) => {
+      const tLen = idx === 0 ? 0.18 : idx === 3 ? 0.14 : 0.19;
+      const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, tLen, 8, 12), skinMat);
+      toe.rotation.x = Math.PI / 2;
+      toe.rotation.z = side * (idx - 1.5) * -0.08;
+      toe.position.set(side * 0.04 + tx, -1.02, 0.36 + (idx === 0 || idx === 1 ? 0.05 : 0.01));
+      toe.castShadow = true;
+      leg.add(toe);
+
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), nailMat);
+      nail.scale.set(0.95, 0.45, 1.2);
+      nail.position.set(side * 0.04 + tx, -1.02, 0.47 + (idx === 0 || idx === 1 ? 0.05 : 0.01));
+      leg.add(nail);
+    });
+
+    return leg;
+  };
+
+  const legL = buildTrollLeg(-1);
+  const legR = buildTrollLeg(1);
+  bodyPivot.add(legL, legR);
+
+  // 2. Massive Pelvis, Waist Cord & Tattered Dark-Brown Leather Loincloth
+  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.56, 28, 22), darkSkinMat);
+  pelvis.scale.set(1.18, 0.68, 0.88);
+  pelvis.position.set(0, 1.18, 0.02);
+  pelvis.castShadow = true;
+  bodyPivot.add(pelvis);
+
+  const beltCord = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.028, 12, 36), cordMat);
+  beltCord.rotation.x = Math.PI / 2 + 0.12;
+  beltCord.position.set(0, 1.24, 0.03);
+  bodyPivot.add(beltCord);
+
+  const makeLoincloth = (isBack: boolean) => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.22, 0);
+    s.lineTo(0.22, 0);
+    s.lineTo(0.18, -0.58);
+    s.lineTo(0.11, -0.49);
+    s.lineTo(0.05, -0.62);
+    s.lineTo(-0.02, -0.5);
+    s.lineTo(-0.09, -0.63);
+    s.lineTo(-0.15, -0.51);
+    s.lineTo(-0.2, -0.59);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, {
+      depth: 0.032,
+      bevelEnabled: true,
+      bevelSize: 0.012,
+      bevelThickness: 0.012,
+      bevelSegments: 2,
+    });
+    const flap = new THREE.Mesh(g, loinclothMat);
+    flap.position.set(0, 1.16, isBack ? -0.44 : 0.44);
+    flap.rotation.x = isBack ? 0.18 : -0.14;
+    flap.castShadow = true;
+    bodyPivot.add(flap);
+  };
+  makeLoincloth(false);
+  makeLoincloth(true);
+
+  // 3. Massive Hunched Barrel Torso, Deep Pectorals with X-Scar, Six-Pack Abs & Trapezius Hump
+  const torsoGroup = new THREE.Group();
+  torsoGroup.position.set(0, 1.22, 0.0);
+  bodyPivot.add(torsoGroup);
+
+  // Thick lower waist/gut core
+  const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.72, 28), skinMat);
+  abdomen.scale.set(1.12, 1.0, 0.86);
+  abdomen.position.set(0, 0.34, 0.06);
+  abdomen.rotation.x = 0.08;
+  abdomen.castShadow = true;
+  abdomen.receiveShadow = true;
+  torsoGroup.add(abdomen);
+
+  // Sculpted Six-Pack Abs blocks
+  for (let row = 0; row < 3; row++) {
+    [-0.14, 0.14].forEach((ax) => {
+      const ab = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), skinMat);
+      ab.scale.set(1.05, 0.68, 0.52);
+      ab.position.set(ax, 0.18 + row * 0.2, 0.49);
+      torsoGroup.add(ab);
+    });
+  }
+
+  // Huge Muscular Ribcage & Barrel Upper Chest (with X-Scar texture!)
+  const chestCore = new THREE.Mesh(new THREE.SphereGeometry(0.76, 36, 28), chestMat);
+  chestCore.scale.set(1.14, 0.96, 0.88);
+  chestCore.position.set(0, 0.98, 0.06);
+  chestCore.castShadow = true;
+  chestCore.receiveShadow = true;
+  torsoGroup.add(chestCore);
+
+  // Prominent Sculpted Pectoral Slabs
+  [-1, 1].forEach((side) => {
+    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 18), side === -1 ? chestMat : skinMat);
+    pec.scale.set(1.08, 0.82, 0.74);
+    pec.position.set(side * 0.36, 0.98, 0.46);
+    pec.rotation.z = side * -0.14;
+    pec.castShadow = true;
+    torsoGroup.add(pec);
+  });
+
+  // Iconic Massive Hunched Trapezius / Upper Back Hump towering behind the skull!
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.68, 32, 24), skinMat);
+  hump.scale.set(1.22, 0.84, 0.92);
+  hump.position.set(0, 1.48, -0.18);
+  hump.castShadow = true;
+  torsoGroup.add(hump);
+
+  // Huge Dark-Brown Shaggy Dorsal Bristle Mane along neck & hunched back
+  for (let i = 0; i < 48; i++) {
+    const row = Math.floor(i / 6); // 8 rows down back
+    const col = (i % 6) - 2.5;
+    const t = row / 7;
+    const spike = new THREE.Mesh(tuftGeo, i % 3 === 0 ? darkBristleMat : bristleMat);
+    const zBack = 0.08 - t * 0.72;
+    const yArch = 1.98 - Math.pow(t - 0.18, 2) * 1.45 - Math.abs(col) * 0.06;
+    spike.position.set(col * 0.15 + (Math.random() - 0.5) * 0.04, yArch, zBack);
+    spike.rotation.x = -0.35 - t * 1.15;
+    spike.rotation.z = -col * 0.14;
+    spike.scale.set(1.15, 0.88 + (1 - Math.abs(col) / 3) * 0.52, 1.1);
+    spike.castShadow = true;
+    torsoGroup.add(spike);
+  }
+
+  // 4. Brutal Forward-Set Roaring Troll Head (exact likeness of images__1__0d1b0073.jfif!)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.56, 0.52);
+  torsoGroup.add(headGroup);
+
+  // Thick forward-jutting skull
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.38, 30, 24), skinMat);
+  skull.scale.set(0.95, 1.05, 1.08);
+  skull.castShadow = true;
+  headGroup.add(skull);
+
+  // Heavy furrowed olive brow ridge overhanging the menacing eyes
+  const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.42, 8, 14), darkSkinMat);
+  brow.rotation.z = Math.PI / 2;
+  brow.position.set(0, 0.18, 0.34);
+  headGroup.add(brow);
+
+  // Tiny fierce yellow-orange slit eyes tucked beneath the brow
+  [-1, 1].forEach((side) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 12), eyeMat);
+    eye.scale.set(1.25, 0.72, 0.7);
+    eye.position.set(side * 0.14, 0.12, 0.37);
+    headGroup.add(eye);
+  });
+
+  // Broad flat bulbous troll nose + dark nostrils
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), darkSkinMat);
+  nose.scale.set(1.32, 0.88, 1.02);
+  nose.position.set(0, 0.03, 0.41);
+  headGroup.add(nose);
+  [-0.06, 0.06].forEach((nx) => {
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), cordMat);
+    nostril.position.set(nx, -0.02, 0.49);
+    headGroup.add(nostril);
+  });
+
+  // Swept-back horizontal pointed troll ears (iconic shape from image!)
+  [-1, 1].forEach((side) => {
+    const earShape = new THREE.Shape();
+    earShape.moveTo(0, 0.08);
+    earShape.quadraticCurveTo(0.24, 0.11, 0.42, 0.02);
+    earShape.quadraticCurveTo(0.2, -0.08, 0, -0.08);
+    earShape.closePath();
+    const earGeo = new THREE.ExtrudeGeometry(earShape, {
+      depth: 0.035,
+      bevelEnabled: true,
+      bevelSize: 0.012,
+      bevelThickness: 0.012,
+      bevelSegments: 2,
+    });
+    const ear = new THREE.Mesh(earGeo, darkSkinMat);
+    ear.position.set(side * 0.28, 0.14, 0.02);
+    ear.scale.x = side;
+    ear.rotation.y = side * -0.45;
+    ear.rotation.z = side * 0.12;
+    ear.castShadow = true;
+    headGroup.add(ear);
+  });
+
+  // Wide roaring upper crimson gum & row of sharp uneven upper teeth
+  const upperMouth = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), mouthInnerMat);
+  upperMouth.scale.set(1.05, 0.65, 0.9);
+  upperMouth.position.set(0, -0.1, 0.28);
+  headGroup.add(upperMouth);
+
+  const toothGeo = new THREE.ConeGeometry(0.028, 0.11, 8);
+  for (let i = -3; i <= 3; i++) {
+    const t = new THREE.Mesh(toothGeo, tuskMat);
+    t.rotation.x = Math.PI;
+    t.position.set(i * 0.055, -0.14, 0.45 - Math.abs(i) * 0.035);
+    t.scale.y = i % 2 === 0 ? 1.15 : 0.85;
+    headGroup.add(t);
+  }
+
+  // Animated Huge Open Lower Jaw with MASSIVE Twin Upward Tusks & Long Red Lolling Tongue!
+  const jawGroup = new THREE.Group();
+  jawGroup.position.set(0, -0.16, 0.08);
+  jawGroup.rotation.x = 0.56;
+  headGroup.add(jawGroup);
+
+  const lowerJaw = new THREE.Mesh(new THREE.SphereGeometry(0.29, 24, 18), skinMat);
+  lowerJaw.scale.set(1.06, 0.55, 1.15);
+  lowerJaw.position.set(0, -0.18, 0.22);
+  lowerJaw.castShadow = true;
+  jawGroup.add(lowerJaw);
+
+  const lowerMouth = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 12), mouthInnerMat);
+  lowerMouth.scale.set(0.95, 0.35, 0.9);
+  lowerMouth.position.set(0, -0.06, 0.2);
+  jawGroup.add(lowerMouth);
+
+  // Lower uneven teeth row
+  for (let i = -2; i <= 2; i++) {
+    const lt = new THREE.Mesh(toothGeo, tuskMat);
+    lt.position.set(i * 0.058, -0.02, 0.43 - Math.abs(i) * 0.03);
+    jawGroup.add(lt);
+  }
+
+  // Signature TWIN HUGE CURVED IVORY LOWER TUSKS!
+  [-1, 1].forEach((side) => {
+    const tuskCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.22, -0.04, 0.32),
+      new THREE.Vector3(side * 0.3, 0.14, 0.44),
+      new THREE.Vector3(side * 0.26, 0.34, 0.42),
+    ]);
+    const tusk = new THREE.Mesh(new THREE.TubeGeometry(tuskCurve, 18, 0.046, 12, false), tuskMat);
+    tusk.castShadow = true;
+    jawGroup.add(tusk);
+    // Tapered tusk tip
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.16, 12), tuskMat);
+    tip.position.set(side * 0.25, 0.4, 0.41);
+    tip.rotation.z = side * 0.22;
+    jawGroup.add(tip);
+  });
+
+  // Signature Long Glistening Red Lolling Tongue sweeping out & curving sideways!
+  const tongueCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.05, 0.14),
+    new THREE.Vector3(0.02, -0.04, 0.44),
+    new THREE.Vector3(0.11, -0.14, 0.68),
+    new THREE.Vector3(0.26, -0.22, 0.78),
+  ]);
+  const tongue = new THREE.Mesh(new THREE.TubeGeometry(tongueCurve, 22, 0.072, 14, false), tongueMat);
+  tongue.scale.set(1.22, 0.56, 1.0);
+  jawGroup.add(tongue);
+
+  // 5. Right Arm (Viewer's Left in image): Heavy Notched Dark-Iron Cleaver / Dagger
+  const buildTrollArm = (side: -1 | 1): THREE.Group => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.94, 1.32, 0.06);
+
+    // Massive bouldering deltoid shoulder
+    const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.38, 26, 20), skinMat);
+    deltoid.scale.set(1.06, 1.02, 1.0);
+    deltoid.castShadow = true;
+    arm.add(deltoid);
+
+    // Thick bulging bicep/upper arm
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.58, 10, 18), skinMat);
+    upper.position.set(side * 0.12, -0.44, 0.04);
+    upper.rotation.z = side * -0.16;
+    upper.castShadow = true;
+    arm.add(upper);
+
+    // Massive mottled forearm
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 22), skinMat);
+    fore.position.set(side * 0.18, -0.96, 0.16);
+    fore.rotation.x = -0.32;
+    fore.rotation.z = side * 0.08;
+    fore.castShadow = true;
+    arm.add(fore);
+
+    // Chunky gripping troll fist
+    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), darkSkinMat);
+    fist.position.set(side * 0.14, -1.32, 0.28);
+    fist.scale.set(0.95, 1.08, 1.15);
+    fist.castShadow = true;
+    arm.add(fist);
+
+    return arm;
+  };
+
+  // In right-handed Three.js space with boss facing +Z:
+  // Troll's anatomical RIGHT arm is at x = -0.94 (viewer's LEFT when looking at the troll's front!)
+  // Troll's anatomical LEFT arm is at x = +0.94 (viewer's RIGHT when looking at the troll's front!)
+  const armR = buildTrollArm(-1);
+  const armL = buildTrollArm(1);
+  torsoGroup.add(armR, armL);
+
+  // WEAPON 1 (Troll Right Hand / Viewer's Left): Heavy Notched Dark-Iron Cleaver / Dagger
+  const cleaverGroup = new THREE.Group();
+  cleaverGroup.position.set(-0.14, -1.32, 0.34);
+  cleaverGroup.rotation.set(0.75, 0.15, -0.68);
+
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.42, 16), woodHandleMat);
+  cleaverGroup.add(grip);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), ironTrimMat);
+  pommel.position.y = 0.22;
+  cleaverGroup.add(pommel);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 0.14), ironTrimMat);
+  guard.position.y = -0.22;
+  cleaverGroup.add(guard);
+
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-0.085, 0);
+  bladeShape.lineTo(0.085, 0);
+  bladeShape.lineTo(0.095, -0.45);
+  // Iconic battle notch chipped out of the cutting edge
+  bladeShape.lineTo(0.045, -0.49);
+  bladeShape.lineTo(0.092, -0.56);
+  bladeShape.lineTo(0.08, -0.98);
+  bladeShape.lineTo(0.02, -1.04);
+  bladeShape.lineTo(0.06, -1.09);
+  bladeShape.lineTo(-0.02, -1.24);
+  bladeShape.lineTo(-0.09, -0.95);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+    depth: 0.036,
+    bevelEnabled: true,
+    bevelSize: 0.014,
+    bevelThickness: 0.016,
+    bevelSegments: 2,
+  });
+  const cleaverBlade = new THREE.Mesh(bladeGeo, steelBladeMat);
+  cleaverBlade.position.set(0, -0.24, -0.018);
+  cleaverBlade.castShadow = true;
+  cleaverGroup.add(cleaverBlade);
+  armR.add(cleaverGroup);
+
+  // WEAPON 2 (Troll Left Hand / Viewer's Right): MASSIVE Rough-Hewn Stone/Iron War Hammer!
+  const hammerGroup = new THREE.Group();
+  hammerGroup.position.set(0.14, -1.32, 0.34);
+  hammerGroup.rotation.set(0.95, 0.18, 0.88);
+
+  // Long thick dark wood shaft
+  const hShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 2.05, 18), woodHandleMat);
+  hShaft.position.y = -0.68;
+  hShaft.castShadow = true;
+  hammerGroup.add(hShaft);
+
+  // Heavy dark iron socket collar where shaft enters stone block
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.24, 16), ironTrimMat);
+  collar.position.y = -1.46;
+  hammerGroup.add(collar);
+
+  // Huge chamfered octagonal blocky Stone War Hammer head
+  const hShape = new THREE.Shape();
+  hShape.moveTo(-0.36, -0.44);
+  hShape.lineTo(0.36, -0.44);
+  hShape.lineTo(0.44, -0.34);
+  hShape.lineTo(0.44, 0.34);
+  hShape.lineTo(0.36, 0.44);
+  hShape.lineTo(-0.36, 0.44);
+  hShape.lineTo(-0.44, 0.34);
+  hShape.lineTo(-0.44, -0.34);
+  hShape.closePath();
+  const hHeadGeo = new THREE.ExtrudeGeometry(hShape, {
+    depth: 0.94,
+    bevelEnabled: true,
+    bevelSize: 0.075,
+    bevelThickness: 0.075,
+    bevelSegments: 3,
+  });
+  hHeadGeo.center();
+  const hHead = new THREE.Mesh(hHeadGeo, hammerStoneMat);
+  hHead.position.set(0, -1.88, 0);
+  hHead.castShadow = true;
+  hHead.receiveShadow = true;
+  hammerGroup.add(hHead);
+
+  // Raised central riveted iron bolt bosses on both striking ends
+  [-0.55, 0.55].forEach((bz) => {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 12), ironTrimMat);
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(0, -1.88, bz);
+    hammerGroup.add(bolt);
+  });
+  armL.add(hammerGroup);
+
+  // Empty tailGroup & haloGroup placeholders so shared BossRig contract stays clean
+  const tailGroup = new THREE.Group();
+  bodyPivot.add(tailGroup);
+  const haloGroup = new THREE.Group();
+  haloGroup.visible = false;
+  bodyPivot.add(haloGroup);
+
+  // Ground Telegraph Ring for AoE Hammer Slams & Leaps
+  const teleMat = new THREE.MeshBasicMaterial({
+    color: 0xf97316,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const telegraphRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 6.2, 48), teleMat);
+  telegraphRing.rotation.x = -Math.PI / 2;
+  telegraphRing.position.y = 0.055;
+  root.add(telegraphRing);
+
+  return {
+    kind: 'troll',
+    root,
+    bodyPivot,
+    headGroup,
+    jawGroup,
+    tailGroup,
+    legFL: legL,
+    legFR: legR,
+    legBL: legL,
+    legBR: legR,
+    armR,
+    armL,
+    haloGroup,
+    coreMat,
+    bladeMat: steelBladeMat,
+    armorMat: ironTrimMat,
+    scaleMat: skinMat,
+    maneMat: bristleMat,
+    eyeMat,
     telegraphRing,
   };
 }

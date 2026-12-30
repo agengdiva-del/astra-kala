@@ -43,8 +43,10 @@ export interface NpcQuestState {
 
 export interface BossHudInfo {
   active: boolean;
+  level: 1 | 2;
   name: string;
   title: string;
+  portrait: string;
   hp: number;
   maxHp: number;
   posture: number;
@@ -102,4 +104,5 @@ export interface PlayerProgression {
   relicShards: number;
   ngPlusLevel: number;
   highScore: number;
+  level2Unlocked?: boolean;
 }
