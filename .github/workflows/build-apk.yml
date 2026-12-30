@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     name: Build Astra Kala APK
@@ -26,33 +30,60 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install web dependencies
-        run: npm install --legacy-peer-deps
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
 
       - name: Build production web bundle
-        run: npm run build
-
-      - name: Install Capacitor & Android asset generator
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/assets@latest
-
-      - name: Add Android platform
         run: |
+          npm run build
+          if [ ! -d "dist" ] && [ ! -d "build" ]; then
+            echo "Error: folder hasil build (dist/ atau build/) tidak ditemukan."
+            exit 1
+          fi
+
+      - name: Install Capacitor CLI & Android packages
+        run: |
+          CAP_MAJOR=$(node -p "require('./package.json').dependencies?.['@capacitor/core'] || require('./package.json').devDependencies?.['@capacitor/core'] || '6'")
+          echo "Detected Capacitor spec: $CAP_MAJOR"
+          npm install --no-save --legacy-peer-deps @capacitor/cli@latest @capacitor/android@latest @capacitor/assets@latest
+
+      - name: Ensure Capacitor config & Android platform
+        run: |
+          if [ ! -f "capacitor.config.ts" ] && [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.js" ]; then
+            WEB_DIR="dist"
+            [ -d "build" ] && [ ! -d "dist" ] && WEB_DIR="build"
+            npx cap init "Astra Kala" "com.astrakala.wasiatlangit" --web-dir "$WEB_DIR"
+          fi
+
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          npx cap sync android
+
+          npx cap sync android --no-npm || npx cap sync android
 
       - name: Generate APK launcher icons & splash screen from resources/
         run: |
-          if [ -f "resources/icon.png" ]; then
-            npx @capacitor/assets generate --android --iconBackgroundColor '#010a10' --splashBackgroundColor '#010a10' || true
+          if [ -f "resources/icon.png" ] || [ -f "assets/icon.png" ]; then
+            npx @capacitor/assets generate --android --iconBackgroundColor '#010a10' --splashBackgroundColor '#010a10'
+          else
+            echo "Lewati generate asset: resources/icon.png atau assets/icon.png tidak ditemukan."
           fi
 
       - name: Configure fullscreen landscape & dark theme in AndroidManifest.xml
@@ -64,20 +95,27 @@ jobs:
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r", encoding="utf-8") as f:
               text = f.read()
-          if "android:screenOrientation" not in text:
-              text = re.sub(
-                  r'(<activity\b[^>]*android:name="\.MainActivity")',
-                  r'\1 android:screenOrientation="sensorLandscape"',
-                  text,
-                  count=1,
-              )
-          if "android:hardwareAccelerated" not in text:
-              text = re.sub(
-                  r'(<application\b)',
-                  r'\1 android:hardwareAccelerated="true"',
-                  text,
-                  count=1,
-              )
+
+          activity_pattern = re.compile(r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*)(>)', re.DOTALL)
+          def patch_activity(match):
+              tag, end = match.group(1), match.group(2)
+              if 'android:screenOrientation=' not in tag:
+                  tag += ' android:screenOrientation="sensorLandscape"'
+              return tag + end
+
+          text, count = activity_pattern.subn(patch_activity, text, count=1)
+          if count == 0:
+              print("Warning: <activity> MainActivity tidak ditemukan untuk diubah.")
+
+          app_pattern = re.compile(r'(<application\b[^>]*)(>)', re.DOTALL)
+          def patch_app(match):
+              tag, end = match.group(1), match.group(2)
+              if 'android:hardwareAccelerated=' not in tag:
+                  tag += ' android:hardwareAccelerated="true"'
+              return tag + end
+
+          text = app_pattern.subn(patch_app, text, count=1)[0]
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(text)
           PY
@@ -91,19 +129,36 @@ jobs:
 
       - name: Copy & rename APK output
         run: |
+          APK_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "Error: APK tidak ditemukan di $APK_SRC"
+            exit 1
+          fi
           mkdir -p apk-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/AstraKala-WasiatLangit-debug.apk
+          cp "$APK_SRC" apk-output/AstraKala-WasiatLangit-debug.apk
           ls -lh apk-output/
 
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: AstraKala-WasiatLangit-APK
           path: apk-output/AstraKala-WasiatLangit-debug.apk
           retention-days: 30
 
+      - name: Upload Gradle logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-failure-logs
+          path: |
+            android/app/build/reports/**
+            android/build/outputs/logs/**
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && success()
         uses: softprops/action-gh-release@v2
         with:
           files: apk-output/AstraKala-WasiatLangit-debug.apk
